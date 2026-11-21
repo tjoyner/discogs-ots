@@ -5,8 +5,10 @@ import textwrap
 import os
 import io
 import csv
+import discogs_ots as dots
 from dataclasses import dataclass
 from discogs_ots import OtsDiscogsToCsv
+from discogs_ots import headers
 from discogs_client import Client
 from discogs_client.fetchers import LoggingDelegator, FilesystemFetcher
 
@@ -219,7 +221,7 @@ def test_load_release_with_master_tracklist(monkeypatch, discogs_connection):
 # Top-level extra artists
 def test_record_extraartists(monkeypatch, discogs_connection):
 
-    monkeypatch.setattr(sys, "argv", ["discogs_ots.py", "-cm", "-id", "15", "-ua", "testus" ])
+    monkeypatch.setattr(sys, "argv", ["discogs_ots.py", "-cm", "-id", "15", "-ua", "testus", "-npr", "engineer"])
     d = discogs_connection
     s = OtsDiscogsToCsv(d)
     s.run()
@@ -267,7 +269,20 @@ def test_record_extraartists(monkeypatch, discogs_connection):
     assert track_info.performed_by == "Anonymous"
     assert track_info.written_by == ['Free Byrd'] 
 
-    assert s.csv_rows[15].strip() == '15,Porch Chops & Tom J,Release with Extra Artists,LP [Album]|Gramophone [Wax],First Label,UK,2005,Deep Vibe|Shoe Gaze,Trad Classical,"Title 1++Performed by Some Guy++Written by Free Byrd|Scusa++Performed by Tom I Aint, Tom I Am Not++Written by Free Byrd|Title with, comma++Performed by Porch Chops & Tom J++Written by Song Writer Jr.|We\'re Number 4++Performed by Winken, Blinken, and Nod++Written by Free Byrd|Penultimate Tune++Performed by Unknown++Written by Free Byrd|Finally, ""right?""++Performed by Anonymous++Written by Free Byrd",I P Freely(Guitar)|John Dough(Engineer),,https://www.discogs.com/release/15'
+    columns = split_csv(s.csv_rows[15].strip())
+    assert columns[dots.CSV_RELEASE_ID] == "15"
+    assert columns[dots.CSV_ARTIST] == "Porch Chops & Tom J"
+    assert columns[dots.CSV_TITLE] == "Release with Extra Artists"
+    assert columns[dots.CSV_FORMATS] == "LP [Album]|Gramophone [Wax]"
+    assert columns[dots.CSV_LABELS] == "First Label"
+    assert columns[dots.CSV_COUNTRY] == "UK"
+    assert columns[dots.CSV_YEAR] == "2005"
+    #assert columns[dots.CSV_GENRES] == "Deep Vibe|Shoe Gaze"
+    #assert columns[dots.CSV_STYLES] == "Trad Classical"
+    assert columns[dots.CSV_TRACKLIST] == 'Title 1++Performed by Some Guy++Written by Free Byrd|Scusa++Performed by Tom I Aint, Tom I Am Not++Written by Free Byrd|Title with, comma++Performed by Porch Chops & Tom J++Written by Song Writer Jr.|We\'re Number 4++Performed by Winken, Blinken, and Nod++Written by Free Byrd|Penultimate Tune++Performed by Unknown++Written by Free Byrd|Finally, "right?"++Performed by Anonymous++Written by Free Byrd'
+    assert columns[dots.CSV_CREDITS] == "I P Freely(Guitar)"
+    assert columns[dots.CSV_NON_PERFORMING_CREDITS] == 'John Dough(Engineer)'
+    assert columns[dots.CSV_URL] == "https://www.discogs.com/release/15"
 
     assert s.st.has_ea_only_in_record == 1
     assert s.st.has_tl_only_in_record == 1
@@ -361,16 +376,22 @@ def test_record_non_performing_roles(monkeypatch, discogs_connection):
 
     columns = split_csv(s.csv_rows[16].strip())
 
-    assert columns[10] == "I P Freely(Guitar)|John Dough(Kazoo)|Jack Ofalltrades(Guitar)|The Third Man(Viola)|Not Just a Gofer(Harp)"
-    print (f'{columns[11]}')
-    assert columns[11] == "Jack Ofalltrades(Producer)|Jack Ofsometrades(Producer,A&R)|The Third Man(Zither)"
+    assert columns[dots.CSV_CREDITS] == "I P Freely(Guitar)|John Dough(Kazoo)|Jack Ofalltrades(Guitar)|The Third Man(Viola)|Not Just a Gofer(Harp)"
+    assert columns[dots.CSV_NON_PERFORMING_CREDITS] == "Jack Ofalltrades(Producer)|Jack Ofsometrades(Producer,A&R)|The Third Man(Zither)"
 
 
 
 def split_csv(csv_row):
     f = io.StringIO(csv_row)
     reader = csv.reader(f)
-    return next(reader)
+    cols = next(reader)
+    col = 0
+    columns = {}
+    for h in headers.keys():
+        columns[h] = cols[col]
+        col += 1
+
+    return columns
     
 def test_main_release_has_extraartists(monkeypatch, discogs_connection):
 

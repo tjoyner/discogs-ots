@@ -39,19 +39,20 @@ API_CATNO = "catno"
 API_QTY = "qty"
 API_DESCRIPTIONS = "descriptions"
 
-CSV_RELEASE_ID="release_id"
-CSV_ARTIST="artist"
-CSV_TITLE="title"
-CSV_FORMATS="formats"
-CSV_LABELS="labels"
-CSV_COUNTRY="country"
-CSV_YEAR="year"
+CSV_RELEASE_ID="release_id=024 7#"
+CSV_ARTIST="artist=100"
+CSV_NON_FILING_CHARS="non-filing characters=245##"
+CSV_TITLE="title=245"
+CSV_FORMATS="formats=300$a"
+CSV_LABELS="labels=264$b"
+CSV_COUNTRY="country=264$a"
+CSV_YEAR="year=264$c"
 CSV_GENRES="genres"
 CSV_STYLES="styles"
-CSV_TRACKLIST="tracklist"
-CSV_CREDITS="credits"
-CSV_NON_PERFORMING_CREDITS="non-performing credits"
-CSV_URL="url"
+CSV_TRACKLIST="tracklist=505 00"
+CSV_CREDITS="credits=511"
+CSV_NON_PERFORMING_CREDITS="non-performing credits=508"
+CSV_URL="url=856 42 $u"
 
 CSV_COL_SEPARATOR=","
 CSV_ITEM_SEPARATOR1="|"
@@ -62,14 +63,14 @@ VARIOUS='various'
 headers = {
    CSV_RELEASE_ID : '',
    CSV_ARTIST : '',
+   CSV_NON_FILING_CHARS : '',
    CSV_TITLE : '',
    CSV_FORMATS : '',
    CSV_LABELS : '',
    CSV_COUNTRY : '',
    CSV_YEAR : '',
-   CSV_GENRES : '',
-   CSV_STYLES : '',
-   #"barcode" : 
+   #CSV_GENRES : '', # deleted 11/20/26
+   #CSV_STYLES : '', # deleted 11/20/26
    CSV_TRACKLIST : {},
    CSV_CREDITS : '',
    CSV_NON_PERFORMING_CREDITS : '',
@@ -1162,12 +1163,12 @@ class OtsDiscogsToCsv:
         genres = ''
         if r.genres:
             genres = f"{CSV_ITEM_SEPARATOR1}".join(r.genres)
-        row[CSV_GENRES] = genres
+        #row[CSV_GENRES] = genres
 
         styles = ''
         if r.styles:
             styles = f"{CSV_ITEM_SEPARATOR1}".join(r.styles or [])
-        row[CSV_STYLES] = styles
+        #row[CSV_STYLES] = styles
 
         row[CSV_TRACKLIST] = self.csv_tracklist(r.tracklist)
         row[CSV_CREDITS] = self.csv_credits(r.credits)
@@ -1317,25 +1318,6 @@ class OtsDiscogsToCsv:
             ind2 =   min(len(prefix), 9)
 
         return f'{ind1}{ind2}'
-
-    def convert_genre(self, genre):
-        genre_tbl = {
-                "Blues" : "",
-                "Brass & Military" : "",
-                "Children's" : "",
-                "Classical" : "",
-                "Electronic" : "",
-                "Folk, World, & Country" : "",
-                "Funk / Soul" : "",
-                "Hip-Hop" : "",
-                "Jazz" : "",
-                "Latin" : "",
-                "Non-Music" : "",
-                "Pop" : "",
-                "Reggae" : "",
-                "Rock" : "",
-                "Stage & Screen" : ""
-                }
 
     def mrk_genres_and_styles(self, mrk_lines, genres, styles):
         combined = []
