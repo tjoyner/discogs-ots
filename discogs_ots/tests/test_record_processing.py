@@ -34,6 +34,7 @@ def test_load_release(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 12345
     assert cr.artists == "Steve Earle"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Transcendental Blues"
     assert cr.formats == ["CD [HDCD, Album]"]
     #assert cr.label == "E-Squared, Artemis Records"
@@ -58,6 +59,7 @@ def test_load_release(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 12
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "No Extra Artists"
     assert cr.formats == ["LP [MP3, Album]"]
     assert cr.labels == ["First Label"]
@@ -117,6 +119,7 @@ def test_load_release_with_check_master(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 13
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Release + Master, No Extra Artists"
     assert cr.formats == ["LP [Album]"]
     assert cr.labels == ["First Label", "Second Label"]
@@ -170,6 +173,7 @@ def test_load_release_with_master_tracklist(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 14
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Release + Master, No Track List"
     assert cr.formats == ["LP"]
     assert cr.labels == ["First Label", "Second Label"]
@@ -228,8 +232,9 @@ def test_record_extraartists(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 15
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Release with Extra Artists"
-    assert cr.formats == ["LP [Album]", "Gramophone [Wax]"]
+    assert cr.formats == ["Vinyl [Album]", "Gramophone [Wax]"]
     assert cr.labels == ["First Label", "Second Label"]
     assert cr.country == "UK"
     assert cr.year == 2005
@@ -273,13 +278,13 @@ def test_record_extraartists(monkeypatch, discogs_connection):
     assert columns[dots.CSV_RELEASE_ID] == "15"
     assert columns[dots.CSV_ARTIST] == "Porch Chops & Tom J"
     assert columns[dots.CSV_TITLE] == "Release with Extra Artists"
-    assert columns[dots.CSV_FORMATS] == "LP [Album]|Gramophone [Wax]"
+    assert columns[dots.CSV_FORMATS] == f"1 {dots.CSV_FORMAT_VINYL}"
     assert columns[dots.CSV_LABELS] == "First Label"
     assert columns[dots.CSV_COUNTRY] == "UK"
     assert columns[dots.CSV_YEAR] == "2005"
     #assert columns[dots.CSV_GENRES] == "Deep Vibe|Shoe Gaze"
     #assert columns[dots.CSV_STYLES] == "Trad Classical"
-    assert columns[dots.CSV_TRACKLIST] == 'Title 1++Performed by Some Guy++Written by Free Byrd|Scusa++Performed by Tom I Aint, Tom I Am Not++Written by Free Byrd|Title with, comma++Performed by Porch Chops & Tom J++Written by Song Writer Jr.|We\'re Number 4++Performed by Winken, Blinken, and Nod++Written by Free Byrd|Penultimate Tune++Performed by Unknown++Written by Free Byrd|Finally, "right?"++Performed by Anonymous++Written by Free Byrd'
+    assert columns[dots.CSV_TRACKLIST] == '$t Title 1 / $r Performed by Some Guy $g Written by Free Byrd -- $t Scusa / $r Performed by Tom I Aint, Tom I Am Not $g Written by Free Byrd -- $t Title with, comma / $r Performed by Porch Chops & Tom J $g Written by Song Writer Jr. -- $t We\'re Number 4 / $r Performed by Winken, Blinken, and Nod $g Written by Free Byrd -- $t Penultimate Tune / $r Performed by Unknown $g Written by Free Byrd -- $t Finally, "right?" / $r Performed by Anonymous $g Written by Free Byrd'
     assert columns[dots.CSV_CREDITS] == "I P Freely(Guitar)"
     assert columns[dots.CSV_NON_PERFORMING_CREDITS] == 'John Dough(Engineer)'
     assert columns[dots.CSV_URL] == "https://www.discogs.com/release/15"
@@ -298,7 +303,8 @@ def test_record_extraartists_with_tracks(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 16
     assert cr.artists == "Porch Chops & Tom J"
-    assert cr.title == "Release with Extra Artists"
+    assert cr.non_filing_char == "4"
+    assert cr.title == "The Release with Extra Artists"
     assert cr.formats == ["LP [Album]", "Gramophone [Wax]"]
     assert cr.labels == ["First Label"]
     assert cr.country == "UK"
@@ -358,7 +364,8 @@ def test_record_non_performing_roles(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 16
     assert cr.artists == "Porch Chops & Tom J"
-    assert cr.title == "Release with Extra Artists"
+    assert cr.non_filing_char == "4"
+    assert cr.title == "The Release with Extra Artists"
     assert cr.formats == ["LP [Album]", "Gramophone [Wax]"]
     assert cr.labels == ["First Label"]
     assert cr.country == "UK"
@@ -403,6 +410,7 @@ def test_main_release_has_extraartists(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 17
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Release + Main Release, No Extra Artists in Release"
     assert cr.formats == ["LP"]
     assert cr.labels == ["First Label", "Second Label"]
@@ -470,6 +478,7 @@ def test_per_track_extraartists(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 19
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Release with Per Track Extra Artists"
     assert cr.formats == ["LP [Album]", "Gramophone [Wax]"]
     assert cr.labels == ["First Label"]
@@ -531,6 +540,7 @@ def test_duplicate_track_names(monkeypatch, discogs_connection):
     cr = s.current_record
     assert cr.id == 20
     assert cr.artists == "Porch Chops & Tom J"
+    assert cr.non_filing_char == "0"
     assert cr.title == "Release + Master, No Extra Artists"
     assert cr.formats == ["LP [Album]"]
     assert cr.labels == ["First Label", "Second Label"]
@@ -571,6 +581,64 @@ def test_duplicate_track_names(monkeypatch, discogs_connection):
     assert title == "Finally, \"right?\""
     assert track_info.performed_by == "Anonymous"
     assert track_info.written_by == [] # no written by
+
+    assert s.st.has_tl_only_in_record == 1
+
+def test_various_artists(monkeypatch, discogs_connection):
+
+    # No extra artists
+    monkeypatch.setattr(sys, "argv", ["discogs_ots.py", "-cm", "-id", "21", "-ua", "testus" ])
+    d = discogs_connection
+    s = OtsDiscogsToCsv(d)
+    s.run()
+    cr = s.current_record
+    assert cr.id == 21
+    assert cr.artists == "Various"
+    assert cr.non_filing_char == "0"
+    assert cr.title == "Release with Various"
+    assert cr.formats == ["LP [Album]"]
+    assert cr.labels == ["First Label", "Second Label"]
+    assert cr.country == "UK"
+    assert cr.year == 2005
+    assert cr.genres == ["Deep Vibe"]
+    assert cr.styles == ["Trad Classical"]
+
+    tl = cr.tracklist
+    assert len(tl) == 6
+    iterator = iter(tl.items())
+    (title, track_pos), track_info = next(iterator)
+    assert title == "Title 1"
+    assert track_info.performed_by == "Various"
+    assert track_info.written_by == ["Various"]
+    
+    (title, track_pos), track_info = next(iterator)
+    assert title == "Scusa"
+    assert track_info.performed_by == "Tom I Aint, Tom I Am Not"
+    assert track_info.written_by == ["Various"]
+    
+    (title, track_pos), track_info = next(iterator)
+    assert title == "Title with, comma"
+    assert track_info.performed_by == ""
+    assert track_info.written_by == ["Song Writer Jr."]
+    
+    (title, track_pos), track_info = next(iterator)
+    assert title == "We're Number 4"
+    assert track_info.performed_by == "Winken, Blinken, and Nod"
+    assert track_info.written_by == ["Various"]
+    
+    (title, track_pos), track_info = next(iterator)
+    assert title == "Penultimate Tune"
+    assert track_info.performed_by == "Unknown"
+    assert track_info.written_by == ["Various"]
+
+    (title, track_pos), track_info = next(iterator)
+    assert title == "Finally, by Various"
+    assert track_info.performed_by == "Anonymous"
+    assert track_info.written_by == ["Various"]
+
+    columns = split_csv(s.csv_rows[21].strip())
+    assert columns[dots.CSV_ARTIST] == "Various"
+    assert columns[dots.CSV_TRACKLIST] == "$t Title 1  -- $t Scusa / $r Performed by Tom I Aint, Tom I Am Not -- $t Title with, comma  $g Written by Song Writer Jr. -- $t We're Number 4 / $r Performed by Winken, Blinken, and Nod -- $t Penultimate Tune / $r Performed by Unknown -- $t Finally, by Various / $r Performed by Anonymous"
 
     assert s.st.has_tl_only_in_record == 1
 

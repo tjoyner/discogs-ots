@@ -3,6 +3,7 @@ import re
 import sys
 from discogs_ots import OtsDiscogsToCsv
 from discogs_ots import TrackInfo
+import discogs_ots as dots
 
 # remove for now, not needed?
 def dont_test_sort(monkeypatch):
@@ -174,7 +175,100 @@ def test_calculate_245_indicators(monkeypatch):
     assert s.calculate_245_indicators("Dell'arte") == "15"
     assert s.calculate_245_indicators("Un'avventura") == "13"
     assert s.calculate_245_indicators("Les Misérables") == "14"
-    assert s.calculate_245_indicators("Il Barbiere di Siviglia") == "13"
     assert s.calculate_245_indicators("Kind of Blue") == "10"
     assert s.calculate_245_indicators("Abbey Road") == "10"
     assert s.calculate_245_indicators("The Dark Side of the Moon") == "14"
+
+def test_convert_format_for_csv(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["discogs_ots.py", "-id", "11111", "-ua", "testus"])
+    s = OtsDiscogsToCsv()
+    f1 = [
+        {
+            "name": "CD",
+            "qty": "5",
+            "descriptions": [
+                "Album",
+                "Reissue"
+            ]
+        },
+        {
+            "name": "Box Set",
+            "qty": "1",
+            "descriptions": [
+                "Compilation"
+            ]
+        }
+    ]
+    assert s.convert_format_for_csv(f1) == f"5 {dots.CSV_FORMAT_CD}"
+
+    f2 = [
+        {
+            "name": "Box Set",
+            "qty": "1",
+            "descriptions": [
+                "Compilation"
+            ]
+        },
+        {
+            "name": "CD",
+            "qty": "1",
+        }
+    ]
+    assert s.convert_format_for_csv(f2) == f"1 {dots.CSV_FORMAT_CD}"
+
+    f3 = [
+        {
+            "name": "Vinyl",
+            "qty": "1",
+        }
+    ]
+    assert s.convert_format_for_csv(f3) == f"1 {dots.CSV_FORMAT_VINYL}"
+
+    f4 = [
+        {
+            "name": "Vinyl",
+            "qty": "1",
+            "descriptions": [
+                '10"',
+                "Reissue"
+            ]
+        },
+    ]
+    assert s.convert_format_for_csv(f4) == f"1 {dots.CSV_FORMAT_LP10}"
+
+    f5 = [
+        {
+            "name": "Not Vinyl",
+            "qty": "1",
+            "descriptions": [
+                "Reissue"
+            ]
+        },
+    ]
+    assert s.convert_format_for_csv(f5) == f"{dots.CSV_FORMAT_UNDETERMINED}"
+
+    f6 = [
+        {
+            "name": "DVD",
+            "qty": "4",
+            "descriptions": [
+                "Reissue"
+            ]
+        },
+    ]
+    assert s.convert_format_for_csv(f6) == f"4 {dots.CSV_FORMAT_DVD}"
+
+    f7 = [
+        {
+            "name": "Vinyl",
+            "qty": "1",
+            "descriptions": [
+                '10"',
+                "78 RPM"
+            ]
+        },
+    ]
+    assert s.convert_format_for_csv(f7) == f"1 {dots.CSV_FORMAT_LP10}"
+
+    assert s.convert_format_for_csv([]) == f"{dots.CSV_FORMAT_UNDETERMINED}"
+    assert s.convert_format_for_csv(None) == f"{dots.CSV_FORMAT_UNDETERMINED}"

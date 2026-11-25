@@ -41,7 +41,7 @@ API_DESCRIPTIONS = "descriptions"
 
 CSV_RELEASE_ID="release_id=024 7#"
 CSV_ARTIST="artist=100"
-CSV_NON_FILING_CHARS="non-filing characters=245##"
+CSV_NON_FILING_CHAR="non-filing characters=245##"
 CSV_TITLE="title=245"
 CSV_FORMATS="formats=300$a"
 CSV_LABELS="labels=264$b"
@@ -57,13 +57,20 @@ CSV_URL="url=856 42 $u"
 CSV_COL_SEPARATOR=","
 CSV_ITEM_SEPARATOR1="|"
 CSV_ITEM_SEPARATOR2="++"
+CSV_TRACKLIST_SEPARATOR1=" -- "
+
+CSV_FORMAT_UNDETERMINED="UNDETERMINED"
+CSV_FORMAT_LP10="Sound Disc (LP Long Play 10 inch)"
+CSV_FORMAT_VINYL="Sound Disc (LP Long Play 12 inch)"
+CSV_FORMAT_CD="Sound Disc (Compact Disc CD)"
+CSV_FORMAT_DVD="DV"
 
 VARIOUS='various'
 
 headers = {
    CSV_RELEASE_ID : '',
    CSV_ARTIST : '',
-   CSV_NON_FILING_CHARS : '',
+   CSV_NON_FILING_CHAR : '',
    CSV_TITLE : '',
    CSV_FORMATS : '',
    CSV_LABELS : '',
@@ -111,6 +118,8 @@ class RecordInfo:
     id: int = 0
 
     artists: str = ''
+
+    non_filing_char: str = ''
 
     title: str = ''
 
@@ -208,7 +217,7 @@ class OtsDiscogsToCsv:
 
         self.added_after_date = None
 
-        self.all_roles = []
+        self.all_roles = {}
 
         args = self.parse_arguments()
         config = None
@@ -672,7 +681,9 @@ class OtsDiscogsToCsv:
     def get_track_artists(self, track):
         artists = track.get(API_ARTISTS)
         if not artists:
-            return self.current_record.artists
+            if self.current_record.artists.casefold() != VARIOUS:
+                return self.current_record.artists
+            return ''
         return self.get_artists(artists) 
 
     def get_artists(self, artists) -> str:
@@ -891,8 +902,12 @@ class OtsDiscogsToCsv:
             return
         if self.all_roles:
             self.log_out.write("\nAll roles found:\n")
-            self.all_roles.sort(key=str.lower)
-            for r in self.all_roles:
+            roles = list(self.all_roles.keys())
+            roles.sort(key=str.lower)
+            for r in roles:
+                extra = self.all_roles.get(r)
+                if extra:
+                    r = f'{r} {extra}'
                 self.log_out.write(f"  {r}\n")
         else:
             self.log_out.write("\nNo roles found:\n")
@@ -994,6 +1009,8 @@ class OtsDiscogsToCsv:
                 rolelist = self.split_roles(ea_role)
                 for role in rolelist:
                     role = self.clean_role_name(role)
+
+                    self.log_role(role)
                     
                     if self.is_written_by_in_role(role):
                         tracks = ea.get(API_TRACKS, None)
@@ -1008,11 +1025,18 @@ class OtsDiscogsToCsv:
                                 self.current_record.album_written_by.append(ea_name)
 
                     elif not self.ignore_role(role):
-                        if role not in self.all_roles:
-                            self.all_roles.append(role)
                         roles = self.current_record.credits.setdefault(ea_name, [])
                         roles.append(role)
         return True
+
+    def log_role(self, role):
+        extra = ""
+        if self.ignore_role(role):
+            extra = "(Ignored)"
+        elif self.non_performing_role(role):
+            extra = "(Non-Performing)"
+        if role not in self.all_roles:
+            self.all_roles[role] = extra
 
     def store_tracklist(self, record) -> bool:
         tracklist = record.data.get(API_TRACKLIST, None)
@@ -1085,6 +1109,7 @@ class OtsDiscogsToCsv:
                     rolelist = self.split_roles(ea_role)
                     for role in rolelist:
                         role = self.clean_role_name(role)
+                        self.log_role(role)
                         if not self.ignore_role(role):
                             if self.is_written_by_in_role(role):
                                 if ea_name not in ti.written_by:
@@ -1092,8 +1117,6 @@ class OtsDiscogsToCsv:
                             else:
                                 roles = self.current_record.credits.setdefault(ea_name, [])
                                 if role not in roles:
-                                    if role not in self.all_roles:
-                                        self.all_roles.append(role)
                                     roles.append(role)
 
     def check_written_by(self):
@@ -1147,10 +1170,15 @@ class OtsDiscogsToCsv:
         row = self.csv_headers()
         row[CSV_RELEASE_ID] = f'{r.id}'
         row[CSV_ARTIST] = r.artists
+        r.non_filing_char = self.calculate_non_filing_count(r.title)
+        if r.non_filing_char != '0':
+            self.writelog(f"Non-zero non-filing value ({r.non_filing_char}) found for {r.title} in {self.current_record.id}")
+        row[CSV_NON_FILING_CHAR] = r.non_filing_char
         row[CSV_TITLE] = r.title
-        formats = ''
-        if r.formats:
-            formats = f"{CSV_ITEM_SEPARATOR1}".join(r.formats)
+        #formats = ''
+        #if r.formats:
+        #    formats = f"{CSV_ITEM_SEPARATOR1}".join(r.formats)
+        formats = self.convert_format_for_csv(self.release.formats)
         row[CSV_FORMATS] = formats
         labels = ''
         if r.labels:
@@ -1177,6 +1205,28 @@ class OtsDiscogsToCsv:
         self.csv_writer.writerow(row)
         if self.test_case:
             self.store_csv_for_test_case(r.id, row)
+
+    # Use the record data, not what was pulled out.
+    def convert_format_for_csv(self, formats):
+        if not formats:
+            return CSV_FORMAT_UNDETERMINED
+        for f in formats:
+            name = f.get(API_NAME, "").strip().casefold()
+            qty = f.get(API_QTY, "").strip() 
+            if qty:
+                qty = f"{qty} "
+
+            descs = f.get(API_DESCRIPTIONS) or []
+            if '10"' in descs: 
+                # Anything that 10"
+                return f"{qty}{CSV_FORMAT_LP10}"
+            if name == "cd":
+                return f"{qty}{CSV_FORMAT_CD}"
+            if name == "vinyl":
+                return f"{qty}{CSV_FORMAT_VINYL}"
+            if name == "dvd":
+                return f"{qty}DV"
+        return CSV_FORMAT_UNDETERMINED
         
     def store_csv_for_test_case(self, id, row):
         # Temporary buffer for a single row
@@ -1282,7 +1332,6 @@ class OtsDiscogsToCsv:
 
         return cleaned
 
-    # Gemini generated. Is this needed? Should other languages be supported?
     def calculate_245_indicators(self, title, has_main_entry=False):
         """Calculates the 1st and 2nd indicators for a MARC 245 title field.
 
@@ -1299,13 +1348,17 @@ class OtsDiscogsToCsv:
         ind1 = "0" if has_main_entry else "1"
 
         # 2. Determine Second Indicator (Non-filing characters)
+        ind2 = self.calculate_non_filing_count(title)
+        return f'{ind1}{ind2}'
+
+    def calculate_non_filing_count(self, title):
         ind2 = "0"  # Default fallback if no articles match
 
         # this pattern also looks for parenthetical articles e.g. (The). It also 
         # allows patterns like "(The]", but this is close enough. 
         pattern = re.compile(
               r'^(\s*[\(\[\{\"\']?'
-              r'(?:the|an|a|le|la|les|un|une|des|il|lo|i|gli|uno|una|del)'
+              r'(?:the|an|a|le|la|les|un|une|des|gli|uno|una|del)'
               r'[\)\]\}\"\']?\s+|'
               r'\s*[\(\[\{\"\']?(?:l\'|dell\'|un\')[^\w]*)',
             re.IGNORECASE,
@@ -1315,9 +1368,8 @@ class OtsDiscogsToCsv:
         match = pattern.match(title)
         if match:
             prefix = match.group(0)
-            ind2 =   min(len(prefix), 9)
-
-        return f'{ind1}{ind2}'
+            ind2 =   f'{min(len(prefix), 9)}'
+        return ind2
 
     def mrk_genres_and_styles(self, mrk_lines, genres, styles):
         combined = []
@@ -1333,16 +1385,25 @@ class OtsDiscogsToCsv:
     def csv_tracklist(self, tracklist) -> str:
         tracklist_str = ''
         for (title, track_pos), track_info in tracklist.items():
-            written_by_str = ",".join(f'{w}' for w in track_info.written_by)
+            #written_by_str = ",".join(f'{w}' for w in track_info.written_by)
+            written_by_str = ",".join(f'{w}' for w in track_info.written_by if w.casefold() != VARIOUS)
             if written_by_str:
                 written_by_str = f'Written by {written_by_str}'
-            if track_info.performed_by:
+            if track_info.performed_by and track_info.performed_by.casefold() != VARIOUS:
                 performed_by_str = f'Performed by {track_info.performed_by}'
             else:
                 performed_by_str = ''
             if tracklist_str:
-                tracklist_str += f'{CSV_ITEM_SEPARATOR1}'
-            tracklist_str += f'{title}{CSV_ITEM_SEPARATOR2}{performed_by_str}{CSV_ITEM_SEPARATOR2}{written_by_str}'
+                tracklist_str += f'{CSV_TRACKLIST_SEPARATOR1}'
+            title = self.fix_mrk_text(title)
+            #tracklist_str += f'{title}{CSV_ITEM_SEPARATOR2}{performed_by_str}{CSV_ITEM_SEPARATOR2}{written_by_str}'
+            csv_str = f'$t {title} '
+            if performed_by_str:
+                csv_str += f'/ $r {performed_by_str}'
+            if written_by_str:
+                csv_str += f' $g {written_by_str}'
+
+            tracklist_str += csv_str
 
         return tracklist_str
     
@@ -1363,10 +1424,12 @@ class OtsDiscogsToCsv:
             self.writelog(f"Performed by {performed_by} is the same for all tracks in {self.current_record.id}")
 
         for (title, track_pos), track_info in tracklist.items():
-            written_by_str = ",".join(f'{w}' for w in track_info.written_by)
+            #written_by_str = ",".join(f'{w}' for w in track_info.written_by)
+            written_by_str = ",".join(f'{w}' for w in track_info.written_by if w.casefold() != VARIOUS)
+            
             if written_by_str:
                 written_by_str = f'Written by {written_by_str}'
-            if track_info.performed_by and track_info.performed_by != VARIOUS and performed_by_differs:
+            if track_info.performed_by and track_info.performed_by != VARIOUS: # and performed_by_differs:
                 performed_by_str = f'Performed by {track_info.performed_by}'
             else:
                 performed_by_str = ''
@@ -1436,11 +1499,11 @@ class OtsDiscogsToCsv:
             # What if artist is listed w/o any roles?
             if roles_str:
                 roles_str = f'({roles_str})'
-            if credit_str:
-                credit_str += ','
+            if np_credit_str:
+                np_credit_str += ','
             artist = self.fix_mrk_text(artist)
-            credit_str += f'{artist}{roles_str}'
-        return credit_str
+            np_credit_str += f'{artist}{roles_str}'
+        return np_credit_str
 
     # written_by: expand text like: "A1, A3-A5" (or A3 to A5) to individual tracks
     # Individual tracks are validated against the track list positions for the album.
