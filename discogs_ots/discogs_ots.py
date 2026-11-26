@@ -728,7 +728,6 @@ class OtsDiscogsToCsv:
             desc = ", ".join(format.get(API_DESCRIPTIONS) or [])
             if desc:
                 desc = f' [{desc}]'
-            #format_entries.append(f"{qty}x {name}{desc}")
             self.current_record.formats.append(f"{qty}{name}{desc}")
 
         #self.current_record.formats = f"{CSV_ITEM_SEPARATOR1}".join(format_entries)
@@ -1209,7 +1208,10 @@ class OtsDiscogsToCsv:
     # Use the record data, not what was pulled out.
     def convert_format_for_csv(self, formats):
         if not formats:
+            self.writelog(f"{CSV_FORMAT_UNDETERMINED} format because no formats exist.")
             return CSV_FORMAT_UNDETERMINED
+        desc = []
+        name = ""
         for f in formats:
             name = f.get(API_NAME, "").strip().casefold()
             qty = f.get(API_QTY, "").strip() 
@@ -1226,6 +1228,7 @@ class OtsDiscogsToCsv:
                 return f"{qty}{CSV_FORMAT_VINYL}"
             if name == "dvd":
                 return f"{qty}DV"
+        self.writelog(f"{CSV_FORMAT_UNDETERMINED} format: {self.current_record.formats}")
         return CSV_FORMAT_UNDETERMINED
         
     def store_csv_for_test_case(self, id, row):
