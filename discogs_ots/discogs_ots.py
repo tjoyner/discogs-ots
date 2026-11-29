@@ -18,6 +18,8 @@ import json
 import traceback
 from collections import Counter
 
+DEBUG_LOG=False
+
 API_ROLE = "role"
 API_WRITTEN_BY = "Written-By"
 API_WRITTEN_BY_NO_DASH = "Written By"
@@ -529,7 +531,7 @@ class OtsDiscogsToCsv:
 
         if date_added < self.added_after_date:
             self.writelog(
-                f"Stopping on release {r.id}: added on {date_added} (before {self.added_after_date})"
+                f"Stopping on release {r.id}: added on {date_added} (before {self.added_after_date})", debug=False
             )
             return False
         return True
@@ -546,7 +548,7 @@ class OtsDiscogsToCsv:
         release_id_i = self.to_int(release_id)
 
         if release_id_i == 0:
-            self.writelog(f'Skipping invalid record ID {release_id}')
+            self.writelog(f'Skipping invalid record ID {release_id}', debug=False)
             return False
 
         self.rs = RecordStats()
@@ -656,19 +658,19 @@ class OtsDiscogsToCsv:
 
                 if isinstance(e, HTTPError) and getattr(e, "status_code", None) == 404:
                     self.writelog(
-                        f"Record ID {release_id} returned 404 (Not Found). Skipping."
+                        f"Record ID {release_id} returned 404 (Not Found). Skipping.", debug=False
                     )
                     if self.release_id:
                         print (f"Record ID {release_id} returned 404 (Not Found).", file=sys.stderr)
                     return False
 
                     self.writelog(
-                        f"Attempt {attempt}/{max_retries} failed for ID {release_id} ({e}). Retrying in {retry_delay} seconds."
+                        f"Attempt {attempt}/{max_retries} failed for ID {release_id} ({e}). Retrying in {retry_delay} seconds.", debug=False
                     )
                     time.sleep(retry_delay)
                     retry_delay *= 2  # Exponential backoff: 2s -> 4s -> 8s -> 16s -> 32s, up to 1 minute
             self.writelog(
-                f"Persistent error for record ID {release_id} after {max_retries} attempts: {e}. Skipping record."
+                f"Persistent error for record ID {release_id} after {max_retries} attempts: {e}. Skipping record.", debug=False
             )
             return False
 
@@ -693,7 +695,7 @@ class OtsDiscogsToCsv:
             #self.is_group(artist)
             artist_name = self.remove_disambiguation(artist.get(API_NAME))
             if not artist_name:
-                self.writelog(f"Artist name was not specified in {artist}")
+                self.writelog(f"Artist name was not specified in {artist}", debug=False)
                 return artist_names
 
             if artist_names:
@@ -876,14 +878,14 @@ class OtsDiscogsToCsv:
         if self.log_all_roles:
             self.log_all_roles_found()
 
-        self.writelog(f'Total Records={self.st.records}\n')
+        self.log_out.write(f'Total Records={self.st.records}\n\n')
         print('')
         print(f'Total Records Checked={self.st.records}')
-        self.writelog(f'Extra Artists:\n    Found in record and master={self.st.has_ea_in_record_and_master}\n    Found in Record only={self.st.has_ea_only_in_record}  Master only={self.st.has_ea_only_in_master}\n    Not found={self.st.no_ea}\n    Main release only={self.st.has_ea_only_in_main_release}')
-        self.writelog(f'Track lists:\n    Found in record and master={self.st.has_tl_in_record_and_master}\n    Found in Record only={self.st.has_tl_only_in_record} Master only={self.st.has_tl_only_in_master}\n    Not found={self.st.no_tl}') #\n    Main release only={self.st.has_tl_only_in_main_release}')
-        self.writelog(f'Extra Artists in Track lists:\n    Found in record and master={self.st.has_tl_ea_in_record_and_master}\n    Found in Record only={self.st.has_tl_ea_only_in_record} Master only={self.st.has_tl_ea_only_in_master}\n    Not found={self.st.no_tl_ea}') #\n    Main release only={self.st.has_tl_ea_only_in_main_release}')
+        self.log_out.write(f'Extra Artists:\n    Found in record and master={self.st.has_ea_in_record_and_master}\n    Found in Record only={self.st.has_ea_only_in_record}  Master only={self.st.has_ea_only_in_master}\n    Not found={self.st.no_ea}\n    Main release only={self.st.has_ea_only_in_main_release}\n')
+        self.log_out.write(f'Track lists:\n    Found in record and master={self.st.has_tl_in_record_and_master}\n    Found in Record only={self.st.has_tl_only_in_record} Master only={self.st.has_tl_only_in_master}\n    Not found={self.st.no_tl}\n') #\n    Main release only={self.st.has_tl_only_in_main_release}')
+        self.log_out.write(f'Extra Artists in Track lists:\n    Found in record and master={self.st.has_tl_ea_in_record_and_master}\n    Found in Record only={self.st.has_tl_ea_only_in_record} Master only={self.st.has_tl_ea_only_in_master}\n    Not found={self.st.no_tl_ea}\n') #\n    Main release only={self.st.has_tl_ea_only_in_main_release}')
         time_difference = datetime.datetime.now() - self.start
-        self.writelog(f'Total time: {time_difference}')
+        self.writelog(f'Total time: {time_difference}', debug=False)
 
     def writeln(self, text=""):
         self.out.write(f"{text}\n")
@@ -891,7 +893,9 @@ class OtsDiscogsToCsv:
     def writemrk(self, text=""):
         self.mrk_out.write(text)
 
-    def writelog(self, text=""):
+    def writelog(self, text="", debug=True):
+        if not DEBUG_LOG and debug == True:
+            return 
         id = self.current_record.id if self.current_record else ''
         padded_id = f"{id:>8}"
         self.log_out.write(f"{padded_id}: {text}\n")
@@ -962,7 +966,7 @@ class OtsDiscogsToCsv:
             return True
 
         except Exception as e:
-            self.writelog(f'Exception {e} occurred for {self.current_record}\n{traceback.format_exc()}')
+            self.writelog(f'Exception {e} occurred for {self.current_record}\n{traceback.format_exc()}', debug=False)
 
         return False
 
@@ -981,7 +985,7 @@ class OtsDiscogsToCsv:
             return True
 
         except Exception as e:
-            self.writelog(f'Exception {e} occurred for {self.current_record}\n{traceback.format_exc()}')
+            self.writelog(f'Exception {e} occurred for {self.current_record}\n{traceback.format_exc()}', debug=False)
 
         return False
 
@@ -1040,7 +1044,7 @@ class OtsDiscogsToCsv:
     def store_tracklist(self, record) -> bool:
         tracklist = record.data.get(API_TRACKLIST, None)
         if not tracklist:
-            self.writelog(f"No tracklist found in {record.id}")
+            self.writelog(f"No tracklist found in {record.id}", debug=False)
             return False
 
         if self.master:
@@ -1063,7 +1067,7 @@ class OtsDiscogsToCsv:
         extraartists = track.get(API_EXTRAARTISTS)
 
         if not track_type:
-            self.writelog(f"track_type not found for {self.current_record.id}-{track_title}, pos={track_pos}")
+            self.writelog(f"track_type not found for {self.current_record.id}-{track_title}, pos={track_pos}", debug=False)
 
         if track_type == API_TRACK_TYPE_INDEX:
             self.writelog(f"Index track found {track_title}, using {track_artists}")
@@ -1085,11 +1089,11 @@ class OtsDiscogsToCsv:
     def store_track_info(self, extraartists, track_pos, track_title, track_artists):
 
         if not track_pos:
-            self.writelog(f"Track position not found")
+            self.writelog(f"Track position not found", debug=False)
             return False
 
         if not track_title:
-            self.writelog(f"Track title not found")
+            self.writelog(f"Track title not found", debug=False)
             return False
 
         ti = TrackInfo(performed_by=track_artists)
@@ -1130,7 +1134,7 @@ class OtsDiscogsToCsv:
             for artist, tracks in self.current_record.album_written_by_tracks.items():
                 (expanded_positions, range_found) = self.expand_tracks(tracks, track_positions)
                 if not expanded_positions:
-                    self.writelog(f"Could not expand tracks ({tracks}) for {artist}. Track positions={track_positions}")
+                    self.writelog(f"Could not expand tracks ({tracks}) for {artist}. Track positions={track_positions}", debug=False)
                 else:
                     if range_found:
                         self.writelog(f"Expanded ({tracks}) for {artist} to {expanded_positions}")
@@ -1208,7 +1212,7 @@ class OtsDiscogsToCsv:
     # Use the record data, not what was pulled out.
     def convert_format_for_csv(self, formats):
         if not formats:
-            self.writelog(f"{CSV_FORMAT_UNDETERMINED} format because no formats exist.")
+            self.writelog(f"{CSV_FORMAT_UNDETERMINED} format because no formats exist.", debug=False)
             return CSV_FORMAT_UNDETERMINED
         desc = []
         name = ""
@@ -1228,7 +1232,7 @@ class OtsDiscogsToCsv:
                 return f"{qty}{CSV_FORMAT_VINYL}"
             if name == "dvd":
                 return f"{qty}DV"
-        self.writelog(f"{CSV_FORMAT_UNDETERMINED} format: {self.current_record.formats}")
+        self.writelog(f"{CSV_FORMAT_UNDETERMINED} format: {self.current_record.formats}", debug=False)
         return CSV_FORMAT_UNDETERMINED
         
     def store_csv_for_test_case(self, id, row):
